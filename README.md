@@ -139,17 +139,28 @@ npm run preview
 
 ## 🔧 配置说明
 
+### 在线预览
+
+你可以直接使用官方服务进行预览和体验：
+
+```env
+# API地址
+VITE_API_BASE_URL=https://www.wzizai.com
+
+# WebSocket地址
+VITE_WS_URL=wss://www.wzizai.com/ws
+```
+
+**在线体验**: https://www.wzizai.com/
+
 ### 环境变量
 
-项目使用两个环境配置文件：
+项目包含以下环境配置文件：
 
-- `.env` - 开发环境配置
+- `.env` - 开发环境配置（已包含在仓库中，用于展示和快速体验）
 - `.env.production` - 生产环境配置
 
-主要配置项：
-```env
-VITE_API_BASE_URL=http://localhost:3000  # API基础URL
-```
+> **注意**: 本项目的 `.env` 文件已包含在仓库中，方便其他开发者快速预览和学习使用，无需自行配置后端服务。
 
 ### Vite配置
 
@@ -287,33 +298,43 @@ document.documentElement.classList.toggle('dark')
 
 VIP用户享有优先处理权限。
 
-## 🤝 贡献指南
+## 🤝 使用须知
 
-欢迎提交Issue和Pull Request！
+本项目为个人独立开发，开源用于**学习和交流**目的。
+
+### 📋 使用限制
+
+- ✅ **允许**: 个人学习、研究、参考代码实现
+- ✅ **允许**: Fork 项目进行学习和改进
+- ❌ **禁止**: 二次商业化开发和商业用途
+- ❌ **禁止**: 未经授权的商业部署
+
+### 💡 项目定位
+
+本项目旨在展示 AI 写作助手的完整实现方案，包括前端架构、AI集成、实时通信等技术要点，供开发者学习参考。
 
 ## 📄 许可证
 
-本项目采用 MIT 许可证，详见 [LICENSE](LICENSE) 文件。
+本项目采用 **仅供学习使用** 许可，不允许用于商业目的。
 
-## 👥 团队
+## 👨‍💻 开发者
 
-由字在AI团队开发和维护。
+本项目由个人独立开发和维护。
 
 ## 🔗 相关链接
 
-- 官网: https://www.wzizai.com/
-- GitHub: [待补充]
-- 文档: [待补充]
+- **官网**: https://www.wzizai.com/
+- **GitHub**: https://github.com/Harukaon/zizai-web
 
-## 📞 联系我们
+## 📞 联系方式
 
-如有问题或建议，请通过以下方式联系我们：
+如有问题、建议或合作意向，请通过以下方式联系：
 
-- 邮箱: [待补充]
-- 反馈: [待补充]
+- **QQ**: 1021587694
+- **官网反馈**: https://www.wzizai.com/
 
 ---
 
 <div align="center">
-  <sub>Built with ❤️ by 字在AI团队</sub>
+  <sub>个人独立开发项目 | 仅供学习交流使用</sub>
 </div>
