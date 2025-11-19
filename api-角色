@@ -1,0 +1,66 @@
+
+═══════════════════ 角色管理操作 ═══════════════════
+
+1 创建角色
+接口路径: /api/novel/character/create
+请求方式: POST
+接口描述: 为小说创建一个新角色
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- name: string 角色名称
+- description: string 角色描述
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 创建成功与否
+
+2 获取角色列表
+接口路径: /api/novel/character/list
+请求方式: GET
+接口描述: 获取小说的所有角色
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: 
+[
+    {
+        characterId: string 角色ID,
+        name: string 角色名称,
+        description: string 角色描述,
+        createTime: number 创建时间戳
+    }
+]
+
+3 修改角色信息
+接口路径: /api/novel/character/update
+请求方式: POST
+接口描述: 修改角色信息
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- characterId: string 角色ID
+- name: string 角色名称
+- description: string 角色描述
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 修改成功与否
+
+4 删除角色
+接口路径: /api/novel/character/delete
+请求方式: POST
+接口描述: 删除角色
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- characterId: string 角色ID
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 删除成功与否

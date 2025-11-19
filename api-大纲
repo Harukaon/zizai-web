@@ -1,0 +1,32 @@
+═══════════════════ 大纲管理 ═══════════════════
+
+1 创建/更新大纲
+接口路径: /api/novel/outline/save
+请求方式: POST
+接口描述: 保存小说的大纲内容
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- content: string 大纲内容
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 保存成功与否
+
+2 获取大纲
+接口路径: /api/novel/outline/detail
+请求方式: GET
+接口描述: 获取小说的大纲内容
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: 
+{
+    content: string 大纲内容,
+    updateTime: number 更新时间
+} 

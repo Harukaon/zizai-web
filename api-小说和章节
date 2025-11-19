@@ -1,0 +1,295 @@
+═══════════════════ 小说基础操作 ═══════════════════
+---------------------------------------------------
+
+0 获取小说类型列表
+接口路径: /api/novel/types
+请求方式: GET
+接口描述: 获取系统支持的所有小说类型
+请求头:
+- Authorization: Bearer <token> 用户令牌
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: [
+    {
+        type: number 类型编号,
+        name: string 类型名称,
+        description: string 类型描述,
+        modelKey: string 关联的AI模型Key,
+        sortOrder: number 排序序号
+    }
+]
+示例响应：
+{
+    "code": 200,
+    "msg": "success",
+    "data": [
+        {
+            "type": 1,
+            "name": "言情",
+            "description": "以爱情故事为主线的小说",
+            "modelKey": "romance",
+            "sortOrder": 1
+        },
+        {
+            "type": 2,
+            "name": "玄幻",
+            "description": "具有虚构世界观和超自然力量的小说",
+            "modelKey": "fantasy",
+            "sortOrder": 2
+        },
+        {
+            "type": 3,
+            "name": "都市",
+            "description": "发生在现代都市的故事",
+            "modelKey": "urban",
+            "sortOrder": 3
+        },
+        {
+            "type": 4,
+            "name": "科幻",
+            "description": "以科学幻想为主题的小说",
+            "modelKey": "science_fiction",
+            "sortOrder": 4
+        }
+    ]
+}
+
+1 创建小说
+接口路径: /api/novel/create
+请求方式: POST
+接口描述: 创建一个新的小说
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- title: string 小说标题
+- description: string 小说简介
+- type: number 小说类型 (1:言情 2:玄幻 3:都市 4:科幻)
+- writingStyle: string 写作风格 (可选)
+备注：一个用户可以创建多个小说
+
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: 
+{
+    novelId: string 小说ID,
+    title: string 小说标题,
+    createTime: number 创建时间戳
+}
+---------------------------------------------------
+
+2 获取当前用户的小说列表
+接口路径: /api/novel/list
+请求方式: GET
+接口描述: 获取当前用户的小说列表
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- pageNum: number 页码，从1开始
+- pageSize: number 每页数量，默认10
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: 
+{
+    total: number 总记录数,
+    pages: number 总页数,
+    current: number 当前页码,
+    records: [            
+        {
+            novelId: string 小说ID,
+            title: string 小说标题,
+            description: string 小说简介,
+            wordCount: number 字数,
+            type: number 小说类型,
+            writingStyle: string 写作风格,
+            createTime: number 创建时间戳
+        }
+    ]
+}
+---------------------------------------------------
+
+3 修改小说信息
+接口路径: /api/novel/update
+请求方式: POST
+接口描述: 修改小说基本信息
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- title: string 小说标题
+- description: string 小说简介
+- type: number 小说类型
+- writingStyle: string 写作风格 (可选)
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 修改成功与否
+---------------------------------------------------
+4 删除小说
+接口路径: /api/novel/delete
+请求方式: POST
+接口描述: 删除小说(包括其下所有章节)
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 删除成功与否
+
+5 获取小说详情
+接口路径: /api/novel/detail
+请求方式: GET
+接口描述: 获取小说的详细信息，包括基本信息、大纲和角色列表
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data:
+{
+    novel: {
+        novelId: string 小说ID,
+        title: string 小说标题,
+        description: string 小说简介,
+        wordCount: number 字数,
+        type: number 小说类型,
+        writingStyle: string 写作风格,
+        createTime: number 创建时间戳
+    },
+    outline: {
+        content: string 大纲内容,
+        updateTime: number 更新时间
+    },
+    characters: [
+        {
+            characterId: string 角色ID,
+            name: string 角色名称,
+            description: string 角色描述
+        }
+    ]
+}
+
+═══════════════════ 章节管理操作 ═══════════════════
+---------------------------------------------------
+
+5 创建新章节
+接口路径: /api/novel/chapter/create
+请求方式: POST
+接口描述: 创建新的章节
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- title: string 章节标题 (默认为新章节)
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: 
+{
+    chapterId: string 章节ID,
+    title: string 章节标题,
+    createTime: number 创建时间戳
+}
+---------------------------------------------------
+
+6 获取章节目录
+接口路径: /api/novel/chapter/list
+请求方式: GET
+接口描述: 获取章节目录
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- pageNum: number 页码，从1开始
+- pageSize: number 每页数量，默认10
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: 
+{
+    total: number 总记录数,
+    pages: number 总页数,
+    current: number 当前页码,
+    records: [           
+        {
+            chapterId: string 章节ID,
+            title: string 章节标题,
+            createTime: number 创建时间戳,
+            wordCount: number 字数
+        }
+    ]
+}
+---------------------------------------------------
+
+7 获取小说章节详细内容
+接口路径: /api/novel/chapter/detail
+请求方式: GET
+接口描述: 获取小说章节详细内容
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- chapterId: string 章节ID
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: 
+{
+    content: string 某章节内容
+}
+---------------------------------------------------
+
+8 保存/修改/更新当前章节内容
+接口路径: /api/novel/chapter/save
+请求方式: POST
+接口描述: 保存当前章节内容
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- chapterId: string 章节ID
+- content: string 章节内容
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 保存成功与否
+// 要做频繁请求限制
+---------------------------------------------------
+
+9 修改章节标题
+接口路径: /api/novel/chapter/title/update
+请求方式: POST
+接口描述: 修改章节标题
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- chapterId: string 章节ID
+- title: string 章节标题
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 修改成功与否
+---------------------------------------------------
+
+10 删除章节
+接口路径: /api/novel/chapter/delete
+请求方式: POST
+接口描述: 删除章节
+请求头:
+- Authorization: Bearer <token> 用户令牌
+请求参数:
+- novelId: string 小说ID
+- chapterId: string 章节ID
+响应结果：
+- code: number 状态码
+- msg: 信息
+- data: true/false 删除成功与否
+---------------------------------------------------
+

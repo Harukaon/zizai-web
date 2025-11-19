@@ -1,0 +1,551 @@
+═══════════════════ 提示词大厅（Prompt Market） ═══════════════════
+---------------------------------------------------
+
+0 查询提示词市场列表
+接口路径: /api/prompts/market/list
+请求方式: GET
+接口描述: 浏览提示词市场中的提示词列表，可按关键词、权限及排序方式筛选。
+请求头:
+- Authorization: Bearer <token> （可选）用户令牌，用于判断是否已获取/购买过提示词
+请求参数:
+- current: number 当前页码，默认 1
+- size:    number 每页数量，默认 10
+- keyword: string 关键词搜索，匹配标题或描述（可选）
+- sortBy:  string 排序方式，可选值：
+    • newest   按更新时间倒序（默认）
+    • hottest  按使用人数倒序
+    • score    按评分倒序
+- permission: string 提示词权限过滤，可选值：free/vip/paid（可选）
+响应结果：
+- code: number 状态码
+- msg:  string 信息
+- data: {
+    total:   number 总记录数,
+    pages:   number 总页数,
+    current: number 当前页码,
+    records: [
+        {
+            promptId:      number 提示词 ID,
+            title:         string 标题,
+            description:   string 描述,
+            usageCount:    number 使用人数,
+            score:         number 平均评分,
+            permission:    string 权限类型 (free/vip/paid),
+            price:         number 价格(额度)，permission=paid 时有效,
+            isPublic:      boolean 是否公开主提示词,
+            isAcquired:    boolean 当前用户是否已获取/购买 (未登录恒为 false),
+            authorId:      number 创建者用户 ID,
+            authorNickname?:string 创建者昵称,
+            updateTime:    number 更新时间戳,
+            dynamicPrompts: [           // 返回所有动态提示词的元信息
+                { id: number, title: string, description: string }
+            ]
+        }
+    ]  // 列表接口**从不返回 mainPrompt 或动态 content**，仅提供元数据；dynamicPrompts 为完整列表（仅含 title/description）
+        // usageCount 表示被成功加入用户提示库的次数
+}
+示例响应：
+{
+    "code": 200,
+    "msg": "success",
+    "data": {
+        "total": 125,
+        "pages": 13,
+        "current": 1,
+        "records": [
+            {
+                "promptId": 10086,
+                "title": "角色设定万能模板",
+                "description": "快速生成生动角色的提示词模板",
+                "usageCount": 342,
+                "score": 4.87,
+                "permission": "free",
+                "price": null,
+                "isPublic": true,
+                "isAcquired": true,
+                "authorId": 12,
+                "authorNickname": "九命猫",
+                "updateTime": 1716873600000,
+                "dynamicPrompts": [
+                    { "id": 1, "title": "背景故事生成", "description": "生成角色背景的辅助提示词" },
+                    { "id": 2, "title": "性格刻画细化", "description": "请细化角色性格" }
+                ]
+            }
+        ]
+    }
+}
+
+---------------------------------------------------
+【实现建议（MyBatis-Plus）】
+1) 使用 `LambdaQueryWrapper<PromptMarket>` 构建查询：
+    • eq(isListed, true).eq(deleted, false).eq(isBanned, false).eq(auditStatus, "online")
+    • like(keyword) -> title、description
+    • eq(permission)
+2) 根据 sortBy 调用 `orderByDesc` 的不同字段（usageCount/score/updateTime）。
+3) 使用 `Page<PromptMarket>` 进行分页查询。
+4) 通过 `userService.getById(userId)` 或自定义 Mapper 联表查询作者昵称。
+5) 前端需要 isAcquired 字段，可在 Service 层追加一步：
+    查询 `user_prompt_lib` 判断当前用户是否已获取。
+    将结果封装到 Response DTO 返回。
+
+
+1 创建提示词（主 + 动态）
+接口路径: /api/prompts/my/create
+请求方式: POST
+接口描述: 用户一次性创建主提示词及其若干动态提示词模块，保持主/动态统一新增。
+⚠️ 若 `isPublic = true`，系统会自动将提示词状态置为待审核(`auditStatus = "audit_on"`)，审核通过后才会公开并可上架；`isPublic = false` 则保持个人可见(`auditStatus = "personal"`)。
+⚠️ 若 `permission = "paid"`，需同时填写 `price`，系统将在用户获取时扣减额度。
+请求头:
+- Authorization: Bearer <token> 用户令牌（必需）
+请求体(JSON):
+{
+    title: string            主提示词标题 (1-100 字)
+    mainPrompt: string       主提示词内容 (Markdown 或纯文本)
+    description: string      提示词描述 (可选)
+    isPublic: boolean        是否公开主提示词内容 (默认 false)
+    isAnonymous: boolean     是否匿名发布 (默认 false)
+    price?: number           提示词价格(额度)，permission=paid 时必填
+    dynamicPrompts: [        动态提示词列表 (可选，0-10 条)
+        {
+            title: string        动态提示词标题 (1-100 字)
+            content: string      动态提示词内容 (Markdown 或纯文本)
+            description: string  动态提示词描述 (可选)
+        }
+    ]
+}
+响应结果：
+- code: number 状态码
+- msg:  string 信息
+- data: {
+    promptId: number 新创建的提示词 ID
+}
+示例请求：
+{
+    "title": "AI 小说人物设定模板",
+    "mainPrompt": "# 角色设定\n请基于下列要素……",
+    "description": "用于快速生成丰满角色",
+    "isPublic": true,
+    "isAnonymous": false,
+    "price": 100,
+    "dynamicPrompts": [
+        {
+            "title": "背景故事生成",
+            "content": "## 背景故事\n根据角色设定……",
+            "description": "生成角色背景的辅助提示词"
+        },
+        {
+            "title": "性格刻画细化",
+            "content": "### 性格刻画\n请细化角色性格……"
+        }
+    ]
+}
+示例响应：
+{
+    "code": 200,
+    "msg": "创建成功",
+    "data": {
+        "promptId": 10188
+    }
+}
+
+---------------------------------------------------
+【实现建议（MyBatis-Plus）】
+在 Service 层方法上添加 `@Transactional(rollbackFor = Exception.class)`：
+1) 构造 `PromptMarket` 实体，设置基础字段，调用 `promptMarketService.save(promptMarket)`。
+2) 获取 `promptMarket.getPromptId()` 后，将 `dynamicPrompts` 列表 `forEach`：
+    • 创建 `DynamicPrompt` 实体，填充 `promptId` 及标题/内容。
+    • 调用 `dynamicPromptService.save(dp)` 批量或循环插入。
+3) 方法成功结束即自动 COMMIT；抛异常时由 Spring 事务回滚。
+4) 返回生成的 `promptId`。
+
+2 编辑提示词（主 + 动态统一修改）
+接口路径: /api/prompts/my/edit
+请求方式: POST
+接口描述: 修改个人库中的提示词（主提示词与所有动态提示词一次提交）。
+规则说明:
+- 若提示词 `userId` 与当前用户一致
+  • 且 `isPublic = false` 或 `auditStatus = personal` ⇒ 直接生效，`editStatus` 保持 `none`。
+  • 且 `auditStatus = online`        ⇒ 写入草稿字段(`editMainPrompt`, `DynamicPrompt.editContent`)，主/动态 `editStatus` = `draft`，等待后续提交审核。
+- 若提示词不属于当前用户，则不可直接编辑，需调用二创接口。
+请求头:
+- Authorization: Bearer <token>
+请求体(JSON):
+{
+    promptId: number,
+    title: string,
+    mainPrompt: string,
+    description: string,
+    price?: number,
+    dynamicPrompts: [
+        { id: number|null, title: string, content: string, description?: string, deleted?: boolean }
+    ]
+}
+响应: { code, msg, data: true/false }
+
+【实现建议（MyBatis-Plus）】
+@Transactiona﻿l
+1) 查询 PromptMarket，校验 ownership 与审核状态。
+2) 分支处理：
+   a) 私有：updateById 主表；同步增删改 DynamicPrompt；editStatus 不变。
+   b) 线上公开：  
+      • 修改/新增/调价 ⇒ 写入草稿字段、editStatus = draft  
+      • 删除      ⇒ editStatus = pending_delete
+3) 提交成功返回 true。
+
+---------------------------------------------------
+
+📌 开发者备注（快速理解）
+
+A. 状态流转概要
+```
+personal  --公开-->  audit_on --审核通过--> online
+                        │
+                        └--驳回--> rejected
+online --用户修改/新增--> draft --提交审核--> pending_review --审核通过--> online
+                                     │
+                                     └--驳回--> rejected
+online --用户删除动态--> pending_delete --审核通过--> 物理/逻辑删除
+```
+
+B. 正/草稿字段对照表
+| 业务含义 | PromptMarket | DynamicPrompt |
+| -------- | ------------ | ------------- |
+| 正式内容 | main_prompt  | content       |
+| 草稿内容 | edit_main_prompt | edit_content |
+| 草稿状态 | edit_status  | edit_status   |
+
+C. 示例请求对比
+1. 私有提示词直接修改（立即生效）
+```json
+{
+  "promptId": 11,
+  "title": "新标题",
+  "mainPrompt": "新内容",
+  "dynamicPrompts": [
+    { "id": 21, "title": "模块A", "content": "内容A" }
+  ]
+}
+```
+2. 线上提示词修改（写入草稿）
+```json
+{
+  "promptId": 99,
+  "title": "线上新标题",
+  "mainPrompt": "# 草稿主内容…",
+  "dynamicPrompts": [
+    { "id": 301, "title": "模块B", "content": "草稿内容B" },
+    { "id": null, "title": "新增模块", "content": "草稿内容C" },
+    { "id": 302, "deleted": true }
+  ]
+}
+```
+
+D. 常见错误码
+| code | 场景 |
+| ---- | ---- |
+| 400  | 参数校验失败 |
+| 403  | 非本人提示词尝试编辑 |
+| 409  | 已存在未提交草稿，禁止重复编辑 |
+| 404  | promptId 不存在 |
+
+---------------------------------------------------
+
+3 提交提示词审核
+接口路径: /api/prompts/my/submit-review
+请求方式: POST
+描述: 提交公开提示词草稿进入审核。
+请求体: { promptId: number }
+后台逻辑:
+- 校验 prompt 属于当前用户，且 `editStatus = draft`。
+- 主表 & DynamicPrompt 统一将 `editStatus` 改为 `pending_review`。
+- 更新 updateTime。
+响应: 成功/失败。
+
+---------------------------------------------------
+
+4 二创（Fork）提示词
+接口路径: /api/prompts/my/fork
+请求方式: POST
+描述: 对他人公开且允许二创的提示词创建个人副本。
+请求体: { originalPromptId: number }
+返回: { newPromptId }
+二创许可判定:
+  • `permission = "free"` 视为允许二创；
+  • 其他权限(`vip` / `paid`) 默认禁止二创，返回 403；后续若需更细粒度，可扩展 `permission` 或新增字段。
+实现要点:
+ 1) 校验 `prompt.permission = "free"`，且 `prompt.isPublic = true`；否则返回 403。
+ 2) 复制 PromptMarket & DynamicPrompt：
+    • userId           = 当前用户
+    • isPublic        = false
+    • auditStatus     = personal
+    • isListed        = false
+    • editStatus      = none
+ 3) 返回新 promptId。
+
+---------------------------------------------------
+
+5 获取我的提示词库列表
+接口路径: /api/prompts/my/list
+请求方式: GET
+接口描述: 查询当前用户提示词库中的所有提示词，既包括自己创建的，也包括通过"获取/购买/二创"加入库中的他人提示词。
+请求头:
+- Authorization: Bearer <token>
+请求参数:
+- pageNum: number 页码，默认 1
+- pageSize: number 每页数量，默认 10
+- keyword: string 模糊搜索标题/描述（可选）
+- listType: string 过滤类型，可选值：
+    • created   只看我创建的
+    • acquired  只看获取/购买的
+    • all       默认，全部
+响应结果：
+- code, msg
+- data: {
+    total, pages, current,
+    records: [
+        {
+            promptId: number,
+            title: string,
+            description: string,
+            isListed: boolean,
+            editStatus: string,
+            auditStatus: string,
+            createTime: number,
+            updateTime: number
+        }
+    ]
+}
+【实现建议】
+1) 先查询 `prompt_market` where user_id = currentUserId  (我创建) → created 列表。
+2) 再查询 `user_prompt_lib` join `prompt_market` 得到已获取的 → acquired 列表。
+3) 根据 listType 组合并分页；可使用 MyBatis-Plus `Page` + 自定义 Mapper SQL (UNION)。
+
+---------------------------------------------------
+
+6 评分提示词
+接口路径: /api/prompts/market/rate
+请求方式: POST
+接口描述: 对他人公开提示词进行评分（1~5 星）。可附带简短评论。每位用户对同一提示词只能评分一次，可重复提交更新评分。
+限制规则:
+- 不能给自己的提示词评分。
+- 只能评分已获取/购买的提示词；未获取返回 403。
+请求头:
+- Authorization: Bearer <token>
+请求体(JSON):
+{
+    promptId: number,
+    score: number,   // 1 - 5
+}
+响应: { code, msg, data: true/false }
+
+【实现建议】
+2) Service 中：
+   • 判断不是本人提示词；
+   • 判断用户已获取；
+   • 使用 `saveOrUpdate`(MyBatis-Plus) 写入评分。
+3) 更新 `prompt_market.score`：可在 DB 计算平均分或在 Service 统计并 `update`。
+
+---------------------------------------------------
+
+7 获取提示词详情
+接口路径: /api/prompts/market/detail
+请求方式: GET
+接口描述: 查看指定提示词的详细信息；根据权限及是否已获取决定是否返回完整内容。
+请求参数:
+- promptId: number
+请求头:
+- Authorization: Bearer <token> （可选）
+响应结果:
+- code, msg
+- data: {
+    promptId, title, description, price, permission, score, usageCount, authorId, authorNickname,
+    isPublic, isAcquired, dynamicPrompts: [ { id, title, content? } ]
+  }
+内容返回规则:
+1) 如果 `isPublic=false` 且 userId≠当前用户 ⇒ 返回 403。
+2) 若 `isAcquired=true` 或当前用户=作者 ⇒ 返回完整 `mainPrompt` 与动态 `content`。
+3) 若 `isAcquired=false` ：
+   • 返回 `mainPrompt = null`；
+   • 动态提示词数组只包含 id 和 title；不返回 `content`。
+   • 若 `permission != "free"`（禁止二创），`canFork = false` 并隐藏任何用于二创的提示。
+
+【实现建议】
+Service 层根据是否登录、是否在 `user_prompt_lib` 查询用户拥有记录，并根据以上规则组装 DTO。
+
+---------------------------------------------------
+
+8 获取我的提示词详情（含草稿）
+接口路径: /api/prompts/my/detail
+请求方式: GET
+接口描述: 查询当前用户自己的提示词完整信息，用于编辑弹窗回显。无论公开/私有、草稿/正式，均返回全部字段。
+请求参数:
+- promptId: number
+请求头:
+- Authorization: Bearer <token>
+响应结果:
+- code, msg
+- data: {
+    promptId, title, description, price, editPrice?,
+    mainPrompt,               // 正式内容
+    editMainPrompt?,          // 草稿内容，若存在
+    isPublic, auditStatus, editStatus,
+    dynamicPrompts: [
+        {
+            id, title,
+            description,
+            content,          // 正式内容
+            editContent?,     // 草稿内容
+            editStatus
+        }
+    ]   // 返回时已过滤 deleted=1 及 editStatus=pending_delete
+  }
+权限规则:
+- 仅创建者可访问；若非本人提示词返回 403。
+实现要点:
+- 查询 `PromptMarket` + 关联 `DynamicPrompt`，仅取 deleted=0 且 editStatus!='pending_delete'。
+
+---------------------------------------------------
+
+9 获取 / 购买提示词
+接口路径: /api/prompts/market/acquire
+请求方式: POST
+接口描述: 将公开提示词加入我的提示词库；若 permission=paid 则需先完成支付。
+请求体(JSON): { promptId: number }
+返回: { code, msg, data: true/false }
+实现要点:
+1) 校验提示词 `isPublic=true` 且 `auditStatus=online`。
+2) 根据 `permission`:
+   • free  ⇒ 直接写入 `user_prompt_lib`。
+   • vip   ⇒ 校验 `user.subscription_plan = 'premium'`，不足则返回 403。
+   • paid  ⇒ 检查 `user.llm_quota >= price`，扣减后写入。
+3) 如果记录已存在则返回 200 data=true（幂等）。
+
+---------------------------------------------------
+
+10 删除我的提示词
+接口路径: /api/prompts/my/delete
+请求方式: POST
+接口描述: 删除个人提示词。针对私有提示词立即逻辑删除；针对公开线上提示词须管理员审核。
+请求体(JSON): { promptId: number }
+返回: { code, msg, data: true/false }
+处理规则:
+- 若 `auditStatus = personal` (私有) 且 `isListed = false` ⇒ 直接 `deleted = 1`，同时逻辑删除关联 `DynamicPrompt`。
+- 若 `auditStatus = online` (公开上线) ⇒
+  • 将主记录 `edit_status = pending_delete`。
+  • 同步将所有 `DynamicPrompt.edit_status = pending_delete`。
+  • 设置 `auditStatus = audit_off` 或新增字段 `pending_delete=1`，等待管理员审核。
+- 前端在我的列表里可根据 `editStatus=pending_delete` 显示"删除审核中"。
+
+【管理员审核删除 - 简述】
+管理端接口示例:
+- GET  /api/admin/prompt/market/delete/review/list            获取待审核删除列表
+- POST /api/admin/prompt/market/delete/review/approve/{id}   审核通过 -> prompt.deleted = 1
+- POST /api/admin/prompt/market/delete/review/reject/{id}    审核拒绝 -> editStatus=none, auditStatus=online
+
+---------------------------------------------------
+
+11 管理端 - 待审核提示词列表
+接口路径: /api/admin/prompt/market/review/list
+请求方式: GET
+请求参数:
+- page: number 默认 1
+- size: number 默认 10
+返回: `Page<PromptMarket>`，字段同数据库 POJO，并携带 `dynamicPrompts` 集合；只包括
+  • 新建审核: `auditStatus = audit_on`
+  • 编辑审核: `editStatus = pending_review`
+  • 删除审核: `editStatus = pending_delete`
+
+---------------------------------------------------
+
+12 管理端 - 审核通过
+接口路径: /api/admin/prompt/market/review/approve/{promptId}
+请求方式: POST
+描述: 针对指定提示词一次性审核通过主提示词及全部动态提示词、价格等。
+后台处理:
+1) 判断当前审核类型
+   a) 新建审核 (`auditStatus=audit_on`)
+       • 将 `auditStatus = online`，`isListed = 1`。
+   b) 编辑审核 (`editStatus=pending_review`)
+       • 主提示词: `main_prompt = edit_main_prompt`, `edit_main_prompt = NULL`。
+       • 动态提示词: `content = edit_content`, `edit_content=NULL`，并同步新增/删除。
+       • 价格: `price = edit_price`, `edit_price=NULL`。
+   c) 删除审核 (`editStatus=pending_delete`)
+       • 将 `deleted = 1`；同步删除/标记 DynamicPrompt。
+2) 所有关联动态提示词 `editStatus` 复位 `none`。
+3) 记录 `review_admin_id` 与 `review_time`。
+
+---------------------------------------------------
+
+13 管理端 - 审核拒绝
+接口路径: /api/admin/prompt/market/review/reject/{promptId}
+请求方式: POST
+请求体(JSON): { reason: string }
+描述: 驳回审核，保持线上数据不变；草稿保留，`editStatus = rejected`。
+后台处理:
+1) 设置 `reject_reason` 字段。
+2) 对应审核类型：
+   • 新建: `auditStatus = audit_off`，`isListed = 0`。
+   • 编辑: `editStatus = rejected`。
+   • 删除: `editStatus = none` (恢复)，`auditStatus = online`。
+
+管理员端接口均返回 `{ code, msg, data: true/false }`。
+
+---------------------------------------------------
+
+14 管理端 - 全部提示词列表
+接口路径: /api/admin/prompt/market/list
+请求方式: GET
+描述: 分页检索系统中所有提示词，支持多条件筛选；返回完整字段，便于运营查看。
+查询参数:
+- page: number 默认 1
+- size: number 默认 10
+- keyword?: string   模糊匹配 title / description
+- userId?: number    按作者 ID 过滤
+- auditStatus?: string   personal / audit_on / online / audit_off
+- editStatus?: string    none / draft / pending_review / pending_delete / rejected
+- permission?: string    free / vip / paid
+- isPublic?: boolean     是否公开
+- isListed?: boolean     是否上架市场
+返回:
+```
+{
+  code, msg,
+  data: {
+    total, pages, current,
+    records: [ PromptMarket(含 dynamicPrompts 集合) ]
+  }
+}
+```
+实现要点:
+1) 使用 `LambdaQueryWrapper<PromptMarket>` 动态拼接过滤条件；按 `update_time` DESC 排序。
+2) 通过 `Page<PromptMarket>` 分页；可懒加载 dynamicPrompts 或使用自定义 Mapper `LEFT JOIN` + `GROUP_CONCAT` 组装。
+3) 无需隐藏字段，直接返回 POJO；前端可按需展示。
+
+═══════════════════ 附录：字段枚举说明 ═══════════════════
+
+1. editStatus (主提示词 & 动态提示词通用)
+   - none            : 正常状态，无草稿或审核流程
+   - draft           : 用户已保存草稿，尚未提交审核
+   - pending_review  : 已提交审核，待管理员审核
+   - approved        : 管理员审核通过（仅动态提示词二创等场景可能单独标记）
+   - rejected        : 管理员审核拒绝，需用户修改
+   - pending_delete  : 待审核删除
+
+2. auditStatus (主提示词层面)
+   - personal  : 私有提示词，仅创建者可见
+   - audit_on  : 已公开但待审核上线
+   - online    : 已审核通过并公开/上架
+   - audit_off : 管理员下架或关闭审核
+
+3. permission
+   - free  : 所有人可获取 默认允许二创
+   - vip   : 仅 VIP 用户可获取 禁止二创
+   - paid  : 需付费购买 禁止二创
+
+4. isListed
+   - 0 / false : 未上架市场（个人库或审核中）
+   - 1 / true  : 已上架市场
+
+5. isBanned
+   - 0 / false : 正常
+   - 1 / true  : 被管理员封禁，不可见
